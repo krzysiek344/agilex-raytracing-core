@@ -1,5 +1,5 @@
 module rt_core
-    import rt_pkg::;
+    import rt_pkg::*;
 (
     input logic clk,
     input logic rst_n,
