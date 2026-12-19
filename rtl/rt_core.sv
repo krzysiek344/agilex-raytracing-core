@@ -19,6 +19,7 @@ module rt_core
 
 
     assign px_data = px;
+    assign px_eop  = last_x && last_y;
 
 
     always_ff @(posedge clk) begin
@@ -27,13 +28,11 @@ module rt_core
             y        <= '0;
             frame    <= '0;
             px_valid <= 1'b0;
-            px_eop   <= '0;
         end else begin
             x        <= x_next;
             y        <= y_next;
             frame    <= frame_next;
             px_valid <= 1'b1;
-            px_eop   <= px_eop_nxt;
         end
     end
 
@@ -41,7 +40,6 @@ module rt_core
         handshake = px_valid && px_ready;
         last_x    = (x == DISPLAY_WIDTH  - 1);
         last_y    = (y == DISPLAY_HEIGHT - 1);
-        px_eop_nxt = 1'b0;
 
         x_next     = x;
         y_next     = y;
@@ -53,7 +51,6 @@ module rt_core
                 if (last_y) begin
                     y_next     = '0;
                     frame_next = frame + 1'b1;
-                    px_eop_nxt = 1'b1;
 
                 end else begin
                     y_next = y + 1'b1;
