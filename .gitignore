@@ -1,2 +1,5 @@
 transcript
 work/
+scenes/
+__pycache__/
+.pytest_cache/
