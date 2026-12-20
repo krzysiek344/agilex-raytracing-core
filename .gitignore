@@ -9,3 +9,5 @@ ip/fp_rcp_ip/
 ip/fp_rsqrt_ip/
 .qsys_edit/
 *.stp
+
+__init__.py
