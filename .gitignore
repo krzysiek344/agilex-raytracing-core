@@ -1,5 +1,5 @@
-# generated scene images
-tools/out/
-
 transcript
 work/
+scenes/
+__pycache__/
+.pytest_cache/
