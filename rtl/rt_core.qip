@@ -1,8 +1,9 @@
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "rt_pkg.sv"]
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "rt_core.sv"]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "ray_gen.sv"]
 
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "fp32/fp_fma.sv"]
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "fp32/fp_rcp.sv"]
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "fp32/fp_rsqrt.sv"]
 
-set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "../sim/fp_latency_test.sv"]
+
