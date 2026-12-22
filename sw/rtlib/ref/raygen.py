@@ -28,7 +28,7 @@ def raygen(cam, x, y):
 
 
 def ray_prep(o, d):
-    d = np.where(np.abs(d) < D_EPS, np.where(d < 0, -D_EPS, D_EPS), d).astype(np.float32)
+    d = np.where(np.abs(d) < D_EPS, np.where(np.signbit(d), -D_EPS, D_EPS), d).astype(np.float32)
     invd = rcp32(d)
     ood = (-(o.astype(np.float64)) * invd).astype(np.float32)
     octant = (d < 0).astype(int)
