@@ -3,7 +3,7 @@ import math
 import numpy as np
 from .fp import f32, trunc20
 from .box4_unit import box4_test
-from .tri_unit import woop_test
+from .tri_unit import bw_test
 from .. import format as fmt
 
 STACK_DEPTH = 16
@@ -15,7 +15,7 @@ class Mem:
         self.nodes = [fmt.decode_node(w) for w in node_words]
         for nd in self.nodes:
             nd['refs'] = fmt.child_refs(nd)
-        self.tris = np.array([fmt.decode_tri(w) for w in tri_words], np.float32)
+        self.tris = [fmt.decode_tri(w) for w in tri_words]
 
 
 def traverse(mem, r, any_hit=False, t_max=np.inf, stats=None):
@@ -43,7 +43,7 @@ def traverse(mem, r, any_hit=False, t_max=np.inf, stats=None):
             for i in range(first, first + cnt):
                 if stats is not None:
                     stats['tris'] += 1
-                t = woop_test(mem.tris[i], r)
+                t = bw_test(*mem.tris[i], r)
                 if t < t_best:
                     t_best, i_best = t, i
                     if any_hit:

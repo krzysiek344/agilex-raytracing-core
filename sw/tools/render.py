@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Render a built scene with the reference model and compare the three methods.
+"""Render a built scene with the reference model and compare the methods.
 
   python3 sw/tools/render.py scenes/cornell --mode all --w 160 --h 120
-Modes: brute (Moller-Trumbore, float64), woop (hardware triangle test on all triangles),
-bvh (hardware traversal reading nodes.hex / tris.hex), all (the three + comparison).
+Modes: brute (Moller-Trumbore, float64), bw (hardware triangle test on all triangles),
+woop (Woop test on all triangles, for comparison), bvh (hardware traversal reading nodes.hex / tris.hex),
+all (all of them + comparison).
 """
 import argparse
 import os
@@ -21,7 +22,7 @@ from rtlib.scene import Scene
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dir", help="output folder of build_scene.py")
-    ap.add_argument("--mode", default="bvh", choices=["brute", "woop", "bvh", "all"])
+    ap.add_argument("--mode", default="bvh", choices=["brute", "woop", "bw", "bvh", "all"])
     ap.add_argument("--w", type=int, default=160)
     ap.add_argument("--h", type=int, default=120)
     a = ap.parse_args()
@@ -30,7 +31,7 @@ def main():
     order = np.load(os.path.join(a.dir, "order.npy"))
     mem = Mem(pack.read_hex(os.path.join(a.dir, "nodes.hex")),
                   pack.read_hex(os.path.join(a.dir, "tris.hex")))
-    modes = ["brute", "woop", "bvh"] if a.mode == "all" else [a.mode]
+    modes = ["brute", "woop", "bw", "bvh"] if a.mode == "all" else [a.mode]
     ids, ts = {}, {}
     for m in modes:
         t0 = time.time()

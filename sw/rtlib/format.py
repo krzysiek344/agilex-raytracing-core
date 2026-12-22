@@ -7,7 +7,12 @@ Node word, 400 bits (LSB first):
   [312:343]  meta c0..c3              [7:6] type 0 empty / 1 node / 2 leaf, [2:0] triangle count
   [344:359]  node_base                inner children are stored at node_base, node_base+1, ...
   [360:375]  tri_base                 leaf triangles are stored from tri_base, child after child
-Triangle word, 400 bits: rows r0 (u), r1 (v), r2 (z) of the Woop matrix, 4 x FP32 each, bits 0..383.
+Triangle word, 400 bits (Baldwin-Weber test, see pack.py):
+  [  0: 95]  m0, m1, m2               FP32, row u
+  [ 96:191]  m3, m4, m5               FP32, row v
+  [192:287]  m6, m7, m8               FP32, row z
+  [288:289]  k                        dominant axis of the normal, 0 x / 1 y / 2 z
+  [290:399]  0                        unused
 Attribute word, 40 bits: [7:0] material id, [23:8] normal oct u, [39:24] normal oct v (signed Q1.15).
 """
 import numpy as np
@@ -15,6 +20,9 @@ import numpy as np
 WORD_BITS = 400
 ATTR_BITS = 40
 T_EMPTY, T_NODE, T_LEAF = 0, 1, 2
+
+TRI_K_POS = 288
+TRI_AXES = np.array([(0, 1, 2), (1, 2, 0), (2, 0, 1)])   # k -> axes (k, a, b)
 
 P_POS, E_POS, Q_POS, META_POS, NODE_BASE_POS, TRI_BASE_POS = 0, 96, 120, 312, 344, 360
 
@@ -72,15 +80,16 @@ def child_refs(d):
     return refs
 
 
-def encode_tri(m):
-    w = 0
+def encode_tri(m, k):
+    w = int(k) << TRI_K_POS
     for i, x in enumerate(np.asarray(m, np.float32).reshape(-1)):
         w |= bits(x) << (32 * i)
     return w
 
 
 def decode_tri(w):
-    return np.array([from_bits((w >> (32 * i)) & 0xFFFFFFFF) for i in range(12)], np.float32).reshape(3, 4)
+    m = np.array([from_bits((w >> (32 * i)) & 0xFFFFFFFF) for i in range(9)], np.float32).reshape(3, 3)
+    return m, (w >> TRI_K_POS) & 3
 
 
 def encode_attr(mat, oct_u, oct_v):
