@@ -10,8 +10,10 @@ localparam int FMA_LATENCY = 5;
 localparam int RCP_LATENCY = 16;
 localparam int RSQRT_LATENCY = 11;
 
-
 typedef logic [31:0] fp32_t;
+
+localparam fp32_t D_EPS = 32'h2B80_0000;  // 2^-40
+
 
 typedef logic [2:0][31:0] vec3_t;
 localparam int AXIS_X = 0;
@@ -48,6 +50,13 @@ typedef struct packed {
     vec3_t    origin;
     vec3_t    dir;
 } ray_t;
+
+typedef struct packed {
+    ray_t       ray;
+    vec3_t      inv_dir;        // 1 / dir
+    vec3_t      org_over_dir;   // -origin / dir
+    logic [2:0] dir_neg;        // {x, y, z}
+} ray_prep_t;
 
 
 localparam camera_t CAM_DEFAULT = '{
