@@ -6,9 +6,13 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import numpy as np
-from rtlib.format import bits
+from rtlib.bvh import build_bvh4
+from rtlib.format import T_EMPTY, T_LEAF, T_NODE, bits, child_refs, decode_node, encode_node
 from rtlib.ref.fp import fma32, rcp32, rsqrt32
+from rtlib.pack import bw_matrix, pack_scene, quantize
+from rtlib.ref.box4_unit import box4_test
 from rtlib.ref.raygen import camera, raygen, ray_prep
+from rtlib.ref.tri_unit import bw_test
 from rtlib.scene import cornell
 
 N_RANDOM = 256
@@ -16,6 +20,9 @@ N_RANDOM = 256
 # must match tb_ray_gen.sv and rt_pkg.sv (CAM_DEFAULT is the 800x600 Cornell camera)
 RAYGEN_W, RAYGEN_H = 16, 8
 RAY_PREP_N = 64     # must match tb_ray_prep.sv, more than FIFO_DEPTH
+TRI_N = 4096        # must match tb_tri_intersect.sv
+N_WALL_TRIS = 10    # cornell() starts with 5 walls, 2 triangles each
+BOX4_N = 4096       # must match tb_box4_intersect.sv
 CAM_W, CAM_H = 800, 600
 
 # special values: zeros, ones, powers of two, tiny and huge normals
@@ -88,6 +95,89 @@ def ray_prep_vectors(out, rng):
     write_hex(os.path.join(out, "ray_prep.hex"), words)
 
 
+def tri_vectors(out, rng):
+    """Rays aimed at Cornell triangles: inside, near the edges, exactly at vertices, parallel, behind."""
+    tris = cornell().tris
+    words, hits = [], 0
+    for i in range(TRI_N):
+        # vertex rays only on the walls: on tiny triangles 1 ulp of fp_rcp can move u, v by more than EDGE_EPS
+        tri = tris[rng.integers(N_WALL_TRIS if i % 8 == 2 else len(tris))]
+        m, k = bw_matrix(*tri)
+        o = rng.uniform(-3, 3, 3).astype(np.float32)
+        u, v = rng.uniform(-0.2, 1.2, 2)                   # around the triangle, about 1/3 inside
+        if i % 8 == 1:
+            u = rng.choice([-1e-3, 1e-3])                  # just outside / inside an edge
+        if i % 8 == 2:
+            u, v = [(0, 0), (1, 0), (0, 1)][i // 8 % 3]    # vertex
+        d = tri[0] + u * (tri[1] - tri[0]) + v * (tri[2] - tri[0]) - o
+        if i % 8 == 3:
+            d = -d                                         # triangle behind the ray
+        if i % 8 == 4:
+            d = tri[1] - tri[0]                            # parallel to the triangle
+        r = ray_prep(o, d.astype(np.float32))
+        t = bw_test(m, k, r)
+        hit = bool(np.isfinite(t))
+        hits += hit
+        words += [bits(x) for x in r["o"]] + [bits(x) for x in r["d"]]
+        words += [bits(x) for x in m.reshape(-1)] + [k, int(hit), bits(t)]
+    write_hex(os.path.join(out, "tri_intersect.hex"), words)
+    return hits
+
+
+def random_node(rng):
+    """Node with random child boxes, child types (also empty) and addresses."""
+    lo = rng.uniform(-3, 2, (4, 3))
+    hi = lo + rng.uniform(0, 3, (4, 3))
+    types = [int(t) for t in rng.choice([T_EMPTY, T_NODE, T_LEAF], 4, p=[0.2, 0.4, 0.4])]
+    counts = [int(rng.integers(1, 5)) if t == T_LEAF else 0 for t in types]
+    node_base, tri_base = (int(b) for b in rng.integers(0, 65000, 2))
+    return encode_node(*quantize(lo, hi), types, counts, node_base, tri_base)
+
+
+def box4_vectors(out, rng):
+    """Cornell and random nodes. Rays: at a child box, behind, from inside, along an axis, limited by t_closest."""
+    scene = cornell()
+    cornell_nodes = pack_scene(scene, build_bvh4(scene.tris))[0]
+    words, hits = [], 0
+    for i in range(BOX4_N):
+        word = cornell_nodes[rng.integers(len(cornell_nodes))] if i % 2 == 0 else random_node(rng)
+        nd = decode_node(word)
+        refs = child_refs(nd)
+
+        c = rng.integers(4)
+        q = nd["qlo"][c] + rng.uniform(0, 1, 3) * (nd["qhi"][c] - nd["qlo"][c])
+        target = nd["p"] + q * 2.0 ** nd["e"]              # random point in child box c
+        o = rng.uniform(-3, 3, 3)
+        d = target - o                                     # target is at t = 1
+        t_closest = np.inf
+        case = i // 2 % 8
+        if case == 1:
+            d = -d                                         # box behind the ray
+        if case == 2:
+            o, d = target, rng.uniform(-1, 1, 3)           # origin inside the box, t_near = 0
+        if case == 3:
+            a = rng.integers(3)                            # along an axis, 2 components clamped to D_EPS
+            d = np.zeros(3)
+            d[a] = rng.choice([-1.0, 1.0])
+            o = target - 4 * d
+        if case >= 6:
+            t_closest = rng.uniform(0, 1.5)
+        r = ray_prep(o.astype(np.float32), d.astype(np.float32))
+        found = box4_test(nd, r, t_closest)
+        hits += len(found)
+
+        words += [bits(x) for x in r["invd"]] + [bits(x) for x in r["ood"]]
+        words += [int(r["oct"][0]) | int(r["oct"][1]) << 1 | int(r["oct"][2]) << 2, bits(t_closest)]
+        words += [word >> (32 * k) for k in range(13)]
+        for t_near, c in found:                            # nearest first: {hit, leaf, tri_count, addr}, t_near
+            leaf = nd["type"][c] == T_LEAF
+            addr = refs[c][0] if leaf else refs[c]
+            words += [1 << 20 | int(leaf) << 19 | nd["count"][c] << 16 | addr, bits(t_near)]
+        words += [0, 0] * (4 - len(found))
+    write_hex(os.path.join(out, "box4_intersect.hex"), words)
+    return hits
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True, help="output folder")
@@ -97,6 +187,10 @@ def main():
     n = fp_vectors(a.out, np.random.default_rng(1))
     raygen_vectors(a.out)
     ray_prep_vectors(a.out, np.random.default_rng(2))
+    hits = tri_vectors(a.out, np.random.default_rng(3))
+    print(f"triangle tests: {TRI_N}, hits {hits}")
+    hits = box4_vectors(a.out, np.random.default_rng(4))
+    print(f"box4 tests: {BOX4_N}, children hit {hits}")
     print(f"vectors: {n} per FP unit, raygen {RAYGEN_W}x{RAYGEN_H} -> {a.out}")
 
 

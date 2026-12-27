@@ -1,6 +1,9 @@
+pkg/rt_pkg.sv
+
 rt_core.sv
 
-pkg/rt_pkg.sv
+trav/tri_intersect.sv
+trav/box4_intersect.sv
 
 fp32/fp_fma.sv
 fp32/fp_rcp.sv
@@ -8,4 +11,5 @@ fp32/fp_rsqrt.sv
 
 ray/ray_gen.sv
 ray/ray_prep.sv
-ray/fifo_sync.sv
+
+common/fifo_sync.sv
