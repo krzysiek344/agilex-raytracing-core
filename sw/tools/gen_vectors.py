@@ -13,6 +13,8 @@ from rtlib.ref.fp import fma32, rcp32, rsqrt32
 from rtlib.pack import bw_matrix, pack_scene, quantize
 from rtlib.ref.box4_unit import box4_test
 from rtlib.ref.raygen import camera, raygen, ray_prep
+from rtlib.ref.shade import SKY_COLOR, material_table, rgb565, shade_hit
+from rtlib.ref.trav import Mem, traverse
 from rtlib.ref.tri_unit import bw_test
 from rtlib.scene import cornell
 
@@ -25,6 +27,8 @@ TRI_N = 4096        # must match tb_tri_intersect.sv
 N_WALL_TRIS = 10    # cornell() starts with 5 walls, 2 triangles each
 BOX4_N = 4096       # must match tb_box4_intersect.sv
 CAM_W, CAM_H = 800, 600
+IMG_W, IMG_H = 80, 60   # must match tb_trav_fsm.sv and tb_rt_core.sv
+TRAV_RANDOM = 1000  # rays from random points in the box, must match tb_trav_fsm.sv
 
 # special values: zeros, ones, powers of two, tiny and huge normals
 EDGE = np.array([0.0, -0.0, 1.0, -1.0, 2.0, 0.5, 3.0, 1e-30, -1e-30, 1e30, -1e30,
@@ -190,6 +194,36 @@ def scene_mem_vectors(out):
     return len(nodes), len(tris)
 
 
+def image_vectors(out, rng):
+    """trav_fsm: camera rays of a small Cornell image, then random rays from inside the box.
+    rt_core: RGB565 of every pixel of the same image, and its camera."""
+    scene = cornell()
+    nodes, tris, attrs, _ = pack_scene(scene, build_bvh4(scene.tris))
+    mem = Mem(nodes, tris)
+    cam = camera(scene, IMG_W, IMG_H)
+    write_hex(os.path.join(out, "rt_core_cam.hex"), [bits(v) for vec in cam for v in vec])
+
+    rays = [raygen(cam, x, y) for y in range(IMG_H) for x in range(IMG_W)]
+    rays += [(rng.uniform([-0.9, 0.1, -0.9], [0.9, 1.9, 0.9]).astype(np.float32),
+              rng.uniform(-1, 1, 3).astype(np.float32)) for _ in range(TRAV_RANDOM)]
+
+    materials = material_table(scene)
+    words, colors = [], []
+    stats = dict(nodes=0, tris=0, culled=0, max_stack=0)
+    for i, (o, d) in enumerate(rays):
+        r = ray_prep(o, d)
+        t, tri = traverse(mem, r, stats=stats)
+        hit = tri >= 0
+        words += [bits(v) for key in ("o", "d", "invd", "ood") for v in r[key]]
+        words += [int(r["oct"][0]) | int(r["oct"][1]) << 1 | int(r["oct"][2]) << 2]
+        words += [int(hit), bits(t), tri if hit else 0]
+        if i < IMG_W * IMG_H:
+            colors.append(rgb565(shade_hit(attrs[tri], materials) if hit else SKY_COLOR))
+    write_hex(os.path.join(out, "trav_fsm.hex"), words)
+    write_hex(os.path.join(out, "rt_core_px.hex"), colors)
+    return len(rays), stats
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True, help="output folder")
@@ -205,6 +239,9 @@ def main():
     print(f"box4 tests: {BOX4_N}, children hit {hits}")
     n_nodes, n_tris = scene_mem_vectors(a.out)
     print(f"scene_mem: {n_nodes} nodes, {n_tris} triangles")
+    n_rays, stats = image_vectors(a.out, np.random.default_rng(5))
+    print(f"trav_fsm: {n_rays} rays, {stats['nodes']} node tests, {stats['tris']} triangle tests, "
+          f"max stack {stats['max_stack']}")
     print(f"vectors: {n} per FP unit, raygen {RAYGEN_W}x{RAYGEN_H} -> {a.out}")
 
 

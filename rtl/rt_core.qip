@@ -5,7 +5,9 @@ set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "trav/tri_intersect.sv"]
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "trav/box4_intersect.sv"]
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "trav/scene_mem.sv"]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "trav/trav_fsm.sv"]
 
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "shade/shade.sv"]
 
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "ray/ray_gen.sv"]
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "ray/ray_prep.sv"]

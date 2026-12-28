@@ -132,6 +132,19 @@ typedef struct packed {
     fp32_t       t_near;     // >= 0
 } child_hit_t;
 
+localparam fp32_t FP_INF = 32'h7F80_0000;
+
+localparam int RAM_LATENCY       = 2;    // ram_prim read latency
+localparam int TRAV_STACK_DEPTH  = 16;   // in py model 10
+
+typedef struct packed {
+    px_cord_t    pixel;
+    logic        last;
+    logic        hit;
+    fp32_t       t;          
+    logic [15:0] tri_id;    
+} hit_t;
+
 // a < b for any signs (not for NaN), here -0 < +0
 function automatic logic fp_lt(input fp32_t a, b);
     fp32_t key_a, key_b;   
