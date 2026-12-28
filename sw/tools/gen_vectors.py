@@ -7,6 +7,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import numpy as np
 from rtlib.bvh import build_bvh4
+from rtlib import pack, format as fmt
 from rtlib.format import T_EMPTY, T_LEAF, T_NODE, bits, child_refs, decode_node, encode_node
 from rtlib.ref.fp import fma32, rcp32, rsqrt32
 from rtlib.pack import bw_matrix, pack_scene, quantize
@@ -178,6 +179,17 @@ def box4_vectors(out, rng):
     return hits
 
 
+def scene_mem_vectors(out):
+    """Cornell memory images, the same files as from build_scene.py."""
+    scene = cornell()
+    nodes, tris, attrs, _ = pack_scene(scene, build_bvh4(scene.tris))
+    pack.write_hex(os.path.join(out, "nodes.hex"), nodes, fmt.NODE_BITS)
+    pack.write_hex(os.path.join(out, "tris.hex"), tris, fmt.TRI_BITS)
+    pack.write_hex(os.path.join(out, "attrs.hex"), attrs, fmt.ATTR_BITS)
+    write_hex(os.path.join(out, "scene_mem_count.hex"), [len(nodes), len(tris)])
+    return len(nodes), len(tris)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True, help="output folder")
@@ -191,6 +203,8 @@ def main():
     print(f"triangle tests: {TRI_N}, hits {hits}")
     hits = box4_vectors(a.out, np.random.default_rng(4))
     print(f"box4 tests: {BOX4_N}, children hit {hits}")
+    n_nodes, n_tris = scene_mem_vectors(a.out)
+    print(f"scene_mem: {n_nodes} nodes, {n_tris} triangles")
     print(f"vectors: {n} per FP unit, raygen {RAYGEN_W}x{RAYGEN_H} -> {a.out}")
 
 

@@ -7,17 +7,17 @@ Node word, 400 bits (LSB first):
   [312:343]  meta c0..c3              [7:6] type 0 empty / 1 node / 2 leaf, [2:0] triangle count
   [344:359]  node_base                inner children are stored at node_base, node_base+1, ...
   [360:375]  tri_base                 leaf triangles are stored from tri_base, child after child
-Triangle word, 400 bits (Baldwin-Weber test, see pack.py):
+Triangle word, 290 bits (Baldwin-Weber test, see pack.py):
   [  0: 95]  m0, m1, m2               FP32, row u
   [ 96:191]  m3, m4, m5               FP32, row v
   [192:287]  m6, m7, m8               FP32, row z
   [288:289]  k                        dominant axis of the normal, 0 x / 1 y / 2 z
-  [290:399]  0                        unused
 Attribute word, 40 bits: [7:0] material id, [23:8] normal oct u, [39:24] normal oct v (signed Q1.15).
 """
 import numpy as np
 
-WORD_BITS = 400
+NODE_BITS = 400
+TRI_BITS = 290
 ATTR_BITS = 40
 T_EMPTY, T_NODE, T_LEAF = 0, 1, 2
 

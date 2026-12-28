@@ -34,13 +34,13 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     sc.save(os.path.join(a.out, "scene.npz"))
     np.save(os.path.join(a.out, "order.npy"), order)
-    for name, words, width in (("nodes", nodes, fmt.WORD_BITS), ("tris", tris, fmt.WORD_BITS),
+    for name, words, width in (("nodes", nodes, fmt.NODE_BITS), ("tris", tris, fmt.TRI_BITS),
                                ("attrs", attrs, fmt.ATTR_BITS)):
         pack.write_hex(os.path.join(a.out, f"{name}.hex"), words, width)
         pack.write_mif(os.path.join(a.out, f"{name}.mif"), words, width)
 
-    m_nodes = pack.m20k_blocks(len(nodes), fmt.WORD_BITS)
-    m_tris = pack.m20k_blocks(len(tris), fmt.WORD_BITS)
+    m_nodes = pack.m20k_blocks(len(nodes), fmt.NODE_BITS)
+    m_tris = pack.m20k_blocks(len(tris), fmt.TRI_BITS)
     m_attr = pack.m20k_blocks(len(attrs), fmt.ATTR_BITS)
     report = (f"triangles : {len(tris)}\n"
               f"nodes     : {len(nodes)}\n"

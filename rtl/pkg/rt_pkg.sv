@@ -67,6 +67,13 @@ typedef struct packed {
     logic [8:0][31:0] m;      // transf. matrix:   rows u, v, z = m[2:0], m[5:3], m[8:6]
 } tri_t;
 
+typedef struct packed {
+    logic [15:0] normal_v;    // octahedral normal, signed Q1.15
+    logic [15:0] normal_u;
+    logic [7:0]  material;
+} tri_attr_t;
+
+
 localparam camera_t CAM_DEFAULT = '{
     origin: {32'h4059999A, 32'h3F800000, 32'h00000000},   // (0, 1, 3.4)
     dir0:   {32'hBF800000, 32'h3EBA0ACC, 32'hBEF828E6},   // (-0.484687, 0.363364, -1)
