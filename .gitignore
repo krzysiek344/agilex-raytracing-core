@@ -11,3 +11,5 @@ ip/fp_rsqrt_ip/
 *.stp
 
 __init__.py
+
+sim/out/
