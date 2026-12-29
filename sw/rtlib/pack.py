@@ -15,6 +15,19 @@ def woop_matrix(v0, v1, v2):
     return np.hstack([m, t[:, None]]).astype(np.float32)  # rows: u, v, z
 
 
+def bw_matrix(v0, v1, v2):
+    """Baldwin-Weber: like woop_matrix, but the third edge is the world axis k instead of the normal.
+    Column k of the matrix is then always (0, 0, 1) and is not stored.
+    Returns m (3, 3), rows u, v, z, columns (axis a, axis b, constant), and k."""
+    v0, v1, v2 = (np.asarray(v, np.float64) for v in (v0, v1, v2))
+    e1, e2 = v1 - v0, v2 - v0
+    k = int(np.abs(np.cross(e1, e2)).argmax())           # dominant axis of the normal
+    m = np.linalg.inv(np.column_stack([e1, e2, np.eye(3)[k]]))
+    t = -m @ v0
+    _, a, b = fmt.TRI_AXES[k]
+    return np.column_stack([m[:, a], m[:, b], t]).astype(np.float32), k
+
+
 def oct_encode(n):
     n = np.asarray(n, np.float64)
     s = np.abs(n).sum()
@@ -73,7 +86,7 @@ def pack_scene(scene, root):
         raise ValueError("scene too large for 16-bit pointers")
     tris = scene.tris[order]
     node_words = [encode_node(n, nb, tb) for n, nb, tb in nodes]
-    tri_words = [fmt.encode_tri(woop_matrix(*t)) for t in tris]
+    tri_words = [fmt.encode_tri(*bw_matrix(*t)) for t in tris]
     attr_words = [fmt.encode_attr(scene.tri_mat[i], *oct_encode(np.cross(t[1] - t[0], t[2] - t[0])))
                   for i, t in zip(order, tris)]
     return node_words, tri_words, attr_words, order

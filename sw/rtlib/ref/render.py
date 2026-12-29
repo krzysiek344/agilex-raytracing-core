@@ -2,7 +2,7 @@
 import math
 import numpy as np
 from .raygen import camera, raygen, ray_prep
-from .tri_unit import woop_test, EDGE_EPS
+from .tri_unit import bw_test, woop_test, EDGE_EPS
 from .trav import traverse
 from .. import pack
 
@@ -42,16 +42,17 @@ def shade(scene, tri, mat, d):
 
 
 def render(scene, w, h, mode, mem=None, order=None):
-    """mode: 'brute' (MT, float64), 'woop' (Woop, all triangles), 'bvh' (memory images).
+    """mode: 'brute' (MT, float64), 'woop' / 'bw' (one test, all triangles), 'bvh' (memory images).
     Returns image (h, w, 3), id map and distance map (h, w) and stats."""
     cam = camera(scene, w, h)
     img = np.zeros((h, w, 3))
     ids = np.full((h, w), -1, int)
     ts_map = np.full((h, w), np.inf)
     stats = dict(nodes=0, tris=0, culled=0, max_stack=0)
-    woop_all = None
     if mode == 'woop':
         woop_all = np.array([pack.woop_matrix(*t) for t in scene.tris], np.float32)
+    elif mode == 'bw':
+        bw_m, bw_k = (np.array(a) for a in zip(*(pack.bw_matrix(*t) for t in scene.tris)))
     for y in range(h):
         for x in range(w):
             o, d = raygen(cam, x, y)
@@ -59,8 +60,8 @@ def render(scene, w, h, mode, mem=None, order=None):
                 t, i = mt_hit_all(o, d, scene.tris)
             else:
                 r = ray_prep(o, d)
-                if mode == 'woop':
-                    ts = woop_test(woop_all, r)
+                if mode in ('woop', 'bw'):
+                    ts = woop_test(woop_all, r) if mode == 'woop' else bw_test(bw_m, bw_k, r)
                     i = int(ts.argmin()) if np.isfinite(ts.min()) else -1
                     t = float(ts.min())
                 else:

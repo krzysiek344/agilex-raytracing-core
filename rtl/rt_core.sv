@@ -1,8 +1,20 @@
+/*
+    Ray tracing core: ray_gen -> ray_prep -> trav_fsm -> shade -> pixel stream
+    v1
+*/
+
 module rt_core
     import rt_pkg::*;
-(
-    input logic clk,
-    input logic rst_n,
+#(
+    parameter int      WIDTH     = DISPLAY_WIDTH,
+    parameter int      HEIGHT    = DISPLAY_HEIGHT,
+    parameter          SCENE_DIR = "rtl/rt_core/scenes/cornell"
+)(
+    input  logic        clk,
+    input  logic        rst_n,
+
+    input camera_t      cam,
+    output logic        frame_done,
 
     output logic [35:0] px_data,
     output logic        px_valid,
@@ -10,59 +22,165 @@ module rt_core
     output logic        px_eop
 );
 
-    logic [X_W-1:0] x, x_next;
-    logic [Y_W-1:0] y, y_next;
-    logic [7:0]     frame, frame_next;
-    logic           handshake, last_x, last_y;
-    logic           px_eop_nxt;
-    px_t            px;
+localparam int NODE_DEPTH  = 2048;
+localparam int TRI_DEPTH   = 4096;
+localparam int NODE_ADDR_W = $clog2(NODE_DEPTH);
+localparam int TRI_ADDR_W  = $clog2(TRI_DEPTH);
+
+ray_t      ray;
+logic      ray_valid, ray_ready;
+ray_prep_t prep;
+logic      prep_valid, prep_ready;
+hit_t      hit;
+logic      hit_valid, hit_ready;
+px_t       px;
+
+logic [NODE_ADDR_W-1:0] node_rd_addr;
+node_t                  node_rd_data;
+logic [TRI_ADDR_W-1:0]  tri_rd_addr;
+tri_t                   tri_rd_data;
+logic [TRI_ADDR_W-1:0]  attr_rd_addr;
+tri_attr_t              attr_rd_data;
+
+logic node_test, tri_test, stack_overflow;
 
 
-    assign px_data = px;
-    assign px_eop  = last_x && last_y;
+//------------------------rays----------------------//
+
+ray_gen u_ray_gen (
+    .clk,
+    .rst_n,
+    .frame_start (~frame_done),
+    .frame_done  (frame_done),
+    .busy        (),
+    .cfg_width   (X_W'(WIDTH)),
+    .cfg_height  (Y_W'(HEIGHT)),
+    .cam         (cam),
+    .ray,
+    .ray_valid,
+    .ray_ready
+);
+
+ray_prep u_ray_prep (
+    .clk,
+    .rst_n,
+    .in_ray    (ray),
+    .in_valid  (ray_valid),
+    .in_ready  (ray_ready),
+    .out_ray   (prep),
+    .out_valid (prep_valid),
+    .out_ready (prep_ready)
+);
 
 
-    always_ff @(posedge clk) begin
-        if (!rst_n) begin
-            x        <= '0;
-            y        <= '0;
-            frame    <= '0;
-            px_valid <= 1'b0;
-        end else begin
-            x        <= x_next;
-            y        <= y_next;
-            frame    <= frame_next;
-            px_valid <= 1'b1;
-        end
+//------------------------traversal----------------------//
+
+trav_fsm #(
+    .NODE_ADDR_W (NODE_ADDR_W),
+    .TRI_ADDR_W  (TRI_ADDR_W)
+) u_trav_fsm (
+    .clk,
+    .rst_n,
+    .in_ray    (prep),
+    .in_valid  (prep_valid),
+    .in_ready  (prep_ready),
+    .out_hit   (hit),
+    .out_valid (hit_valid),
+    .out_ready (hit_ready),
+    .node_rd_addr,
+    .node_rd_data,
+    .tri_rd_addr,
+    .tri_rd_data,
+    .node_test,
+    .tri_test,
+    .stack_overflow
+);
+
+scene_mem #(
+    .NODE_DEPTH (NODE_DEPTH),
+    .TRI_DEPTH  (TRI_DEPTH),
+    .SCENE_DIR  (SCENE_DIR)
+) u_scene_mem (
+    .clk,
+    .node_rd_addr,
+    .node_rd_data,
+    .tri_rd_addr,
+    .tri_rd_data,
+    .attr_rd_addr,
+    .attr_rd_data,
+    // no scene loader yet, the scene comes from the .hex files
+    .node_wr_en   (1'b0),
+    .node_wr_addr ('0),
+    .node_wr_data ('0),
+    .tri_wr_en    (1'b0),
+    .tri_wr_addr  ('0),
+    .tri_wr_data  ('0),
+    .attr_wr_en   (1'b0),
+    .attr_wr_addr ('0),
+    .attr_wr_data ('0)
+);
+
+
+//------------------------color----------------------//
+
+shade #(
+    .TRI_ADDR_W (TRI_ADDR_W)
+) u_shade (
+    .clk,
+    .rst_n,
+    .in_hit   (hit),
+    .in_valid (hit_valid),
+    .in_ready (hit_ready),
+    .attr_rd_addr,
+    .attr_rd_data,
+    .px,
+    .px_last  (px_eop),
+    .px_valid,
+    .px_ready
+);
+
+assign px_data = px;
+
+
+//---------------performance counters, for Signal Tap---------------//
+
+typedef struct packed {
+    logic [31:0] cycles;
+    logic [31:0] node_tests;
+    logic [31:0] tri_tests;
+    logic [31:0] px_stalls;     // cycles lost on px_ready = 0
+} counters_t;
+
+counters_t count,     count_nxt;                 // current frame
+counters_t count_sum;                           // count + this cycle
+logic      frame_end;
+
+(* noprune *) counters_t DEBUG_last_frame;      // last finished frame
+(* noprune *) logic      DEBUG_stack_overflow;
+counters_t               DEBUG_last_frame_nxt;
+
+always_ff @(posedge clk) begin
+    if (!rst_n) begin
+        count                <= '0;
+        DEBUG_last_frame     <= '0;
+        DEBUG_stack_overflow <= 1'b0;
+    end else begin
+        count                <= count_nxt;
+        DEBUG_last_frame     <= DEBUG_last_frame_nxt;
+        DEBUG_stack_overflow <= stack_overflow;
     end
+end
 
-    always_comb begin
-        handshake = px_valid && px_ready;
-        last_x    = (x == DISPLAY_WIDTH  - 1);
-        last_y    = (y == DISPLAY_HEIGHT - 1);
+always_comb begin
+    frame_end = px_valid && px_ready && px_eop;
 
-        x_next     = x;
-        y_next     = y;
-        frame_next = frame;
+    count_sum.cycles     = count.cycles     + 1'b1;
+    count_sum.node_tests = count.node_tests + 32'(node_test);
+    count_sum.tri_tests  = count.tri_tests  + 32'(tri_test);
+    count_sum.px_stalls  = count.px_stalls  + 32'(px_valid && !px_ready);
 
-        if (handshake) begin
-            if (last_x) begin
-                x_next = '0;
-                if (last_y) begin
-                    y_next     = '0;
-                    frame_next = frame + 1'b1;
-
-                end else begin
-                    y_next = y + 1'b1;
-                end
-            end else begin
-                x_next = x + 1'b1;
-            end
-        end
-
-        px.x   = x;
-        px.y   = y;
-        px.rgb = pack_rgb565(x[9:2], y[9:2], frame);
-    end
+    count_nxt            = frame_end ? '0 : count_sum;
+    DEBUG_last_frame_nxt = frame_end ? count_sum : DEBUG_last_frame;
+end
 
 endmodule

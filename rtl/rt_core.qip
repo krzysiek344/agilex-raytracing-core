@@ -1,2 +1,21 @@
-set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "rt_pkg.sv"]
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "rt_core.sv"]
+
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "pkg/rt_pkg.sv"]
+
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "trav/tri_intersect.sv"]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "trav/box4_intersect.sv"]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "trav/scene_mem.sv"]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "trav/trav_fsm.sv"]
+
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "shade/shade.sv"]
+
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "ray/ray_gen.sv"]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "ray/ray_prep.sv"]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "ray/camera_ctrl.sv"]
+
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "common/fifo_sync.sv"]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "common/ram_prim.sv"]
+
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "fp32/fp_fma.sv"]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "fp32/fp_rcp.sv"]
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) "fp32/fp_rsqrt.sv"]

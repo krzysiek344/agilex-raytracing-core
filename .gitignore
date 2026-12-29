@@ -3,3 +3,13 @@ work/
 scenes/
 __pycache__/
 .pytest_cache/
+
+ip/fp_fma_ip/
+ip/fp_rcp_ip/
+ip/fp_rsqrt_ip/
+.qsys_edit/
+*.stp
+
+__init__.py
+
+sim/out/
