@@ -8,11 +8,13 @@ module rt_core
 #(
     parameter int      WIDTH     = DISPLAY_WIDTH,
     parameter int      HEIGHT    = DISPLAY_HEIGHT,
-    parameter camera_t CAM       = CAM_DEFAULT,
     parameter          SCENE_DIR = "rtl/rt_core/scenes/cornell"
 )(
     input  logic        clk,
     input  logic        rst_n,
+
+    input camera_t      cam,
+    output logic        frame_done,
 
     output logic [35:0] px_data,
     output logic        px_valid,
@@ -48,12 +50,12 @@ logic node_test, tri_test, stack_overflow;
 ray_gen u_ray_gen (
     .clk,
     .rst_n,
-    .frame_start (1'b1),                // next frame starts right after the previous one
-    .frame_done  (),
+    .frame_start (~frame_done),
+    .frame_done  (frame_done),
     .busy        (),
     .cfg_width   (X_W'(WIDTH)),
     .cfg_height  (Y_W'(HEIGHT)),
-    .cam         (CAM),
+    .cam         (cam),
     .ray,
     .ray_valid,
     .ray_ready
