@@ -298,8 +298,7 @@ tri_intersect #(.TAG_W($bits(tri_tag_t))) u_tri (
 
 //------------------------output----------------------//
 
-assign out_hit = '{pixel:  ray.ray.pixel,
-                   last:   ray.ray.last,
+assign out_hit = '{ray:    ray.ray,
                    hit:    best_hit,
                    t:      best_t,
                    tri_id: best_tri};

@@ -52,6 +52,7 @@ typedef struct packed {
     px_cord_t pixel;
     logic     last;
     logic     any_hit;
+    rgb565    color;
     vec3_t    origin;
     vec3_t    dir;
 } ray_t;
@@ -81,6 +82,9 @@ localparam camera_t CAM_DEFAULT = '{
     dx:     {32'h00000000, 32'h80000000, 32'h3A9F0562},   // (0.00121323, -0, 0)
     dy:     {32'h80000000, 32'hBA9F0562, 32'h80000000}    // (-0, -0.00121323, -0)
 };
+
+// point light just under the lamp (0, 1.875, 0.25)
+localparam vec3_t LIGHT_POS = {32'h3E80_0000, 32'h3FF0_0000, 32'h0000_0000};
 
 
 function automatic rgb565_t pack_rgb565 (input logic [7:0] r, g, b);
@@ -139,8 +143,7 @@ localparam int RAM_LATENCY       = 2;    // ram_prim read latency
 localparam int TRAV_STACK_DEPTH  = 16;   // in py model 10
 
 typedef struct packed {
-    px_cord_t    pixel;
-    logic        last;
+    ray_t        ray;
     logic        hit;
     fp32_t       t;          
     logic [15:0] tri_id;    
@@ -148,7 +151,7 @@ typedef struct packed {
 
 //----------trav_core-------------//
 localparam int    TRAV_SLOTS    = 64;               // rays in the core at the same time, power of 2
-localparam fp32_t ANY_HIT_T_MAX = 32'h3F80_0000;    // 1.0, dir of a shadow ray = light - origin
+localparam fp32_t ANY_HIT_T_MAX = 32'h3F7F_C000;    // 1 - 2^-10  
 
 typedef logic [$clog2(TRAV_SLOTS)-1:0] slot_t;
 

@@ -28,11 +28,18 @@ localparam int NODE_ADDR_W = $clog2(NODE_DEPTH);
 localparam int TRI_ADDR_W  = $clog2(TRI_DEPTH);
 
 ray_t      ray;
+ray_t      cam_ray;
+logic      cam_ray_valid, cam_ray_ready;
+ray_t      shadow_ray;
+logic      shadow_ray_valid, shadow_ray_ready;
 logic      ray_valid, ray_ready;
 ray_prep_t prep;
 logic      prep_valid, prep_ready;
 hit_t      hit;
 logic      hit_valid, hit_ready;
+hit_t      shadow_hit;
+rgb565_t   shadow_color;
+logic      shadow_hit_valid, shadow_hit_ready;
 px_t       px;
 
 logic [NODE_ADDR_W-1:0] node_rd_addr;
@@ -88,10 +95,38 @@ ray_gen u_ray_gen (
     .cfg_width   (X_W'(WIDTH)),
     .cfg_height  (Y_W'(HEIGHT)),
     .cam         (cam),
-    .ray,
-    .ray_valid,
-    .ray_ready
+    .ray         (cam_ray),
+    .ray_valid   (cam_ray_valid),
+    .ray_ready   (cam_ray_ready)
 );
+
+shadow_gen u_shadow_gen (
+    .clk,
+    .rst_n,
+    .in_hit    (shadow_hit),
+    .in_color  (shadow_color),
+    .in_valid  (shadow_hit_valid),
+    .in_ready  (shadow_hit_ready),
+    .ray       (shadow_ray),
+    .ray_valid (shadow_ray_valid),
+    .ray_ready (shadow_ray_ready)
+);
+
+ray_arb u_ray_arb (
+    .clk,
+    .rst_n,
+    .cam_ray,
+    .cam_valid    (cam_ray_valid),
+    .cam_ready    (cam_ray_ready),
+    .shadow_ray,
+    .shadow_valid (shadow_ray_valid),
+    .shadow_ready (shadow_ray_ready),
+    .out_ray      (ray),
+    .out_valid    (ray_valid),
+    .out_ready    (ray_ready),
+    .px_done      (px_valid && px_ready)
+);
+
 
 ray_prep u_ray_prep (
     .clk,
@@ -166,7 +201,10 @@ shade #(
     .attr_rd_addr,
     .attr_rd_data,
     .px,
-    .px_last  (),            // the last ray, not the last pixel
+    .shadow_hit,
+    .shadow_color,
+    .shadow_valid (shadow_hit_valid),
+    .shadow_ready (shadow_hit_ready),
     .px_valid,
     .px_ready
 );

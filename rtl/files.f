@@ -19,6 +19,8 @@ fp32/fp_rsqrt.sv
 
 ray/ray_gen.sv
 ray/ray_prep.sv
+ray/shadow_gen.sv
+ray/ray_arb.sv
 
 common/fifo_sync.sv
 common/ram_prim.sv

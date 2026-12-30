@@ -34,11 +34,6 @@ typedef struct packed {
     best_hit_t best;
 } ray_result_t;
 
-typedef struct packed {
-    px_cord_t pixel;
-    logic     last;
-} ray_info_t;
-
 
 logic in_handshake;
 logic out_handshake;
@@ -175,11 +170,11 @@ trav_ctrl u_trav_ctrl (
 
 // build this memory from MLAB
 (* ramstyle = "MLAB, no_rw_check" *)
-ray_info_t ray_info_mem [TRAV_SLOTS];
+ray_t ray_mem [TRAV_SLOTS];
 
 always_ff @(posedge clk) begin
     if (in_handshake)
-        ray_info_mem[free_slot] <= '{pixel: in_ray.ray.pixel, last: in_ray.ray.last};
+        ray_mem[free_slot] <= in_ray.ray;;
 end
 
 fifo_sync #(.WIDTH ($bits(ray_result_t)), .DEPTH (TRAV_SLOTS)) u_out_queue (
@@ -193,8 +188,7 @@ fifo_sync #(.WIDTH ($bits(ray_result_t)), .DEPTH (TRAV_SLOTS)) u_out_queue (
     .out_ready (out_ready)
 );
 
-assign out_hit = '{pixel:  ray_info_mem[result.slot].pixel,
-                   last:   ray_info_mem[result.slot].last,
+assign out_hit = '{ray:    ray_mem[result.slot],
                    hit:    result.best.hit,
                    t:      result.best.t,
                    tri_id: result.best.tri_id};

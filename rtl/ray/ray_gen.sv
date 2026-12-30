@@ -243,6 +243,7 @@ module ray_gen
                          last:   tag_x_dly[FMA_LATENCY-1].last,
                          origin: cam_q.origin,
                          dir:    dir,
-                         any_hit: 1'b0};
+                         any_hit: 1'b0,
+                         color:  '0};
 
 endmodule : ray_gen

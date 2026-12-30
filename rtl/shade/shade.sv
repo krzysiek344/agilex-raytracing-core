@@ -20,8 +20,12 @@ module shade
     output logic [TRI_ADDR_W-1:0] attr_rd_addr,
     input  tri_attr_t             attr_rd_data,
 
+    output hit_t    shadow_hit,
+    output rgb565_t shadow_color,
+    output logic    shadow_valid,
+    input  logic    shadow_ready,
+
     output px_t  px,
-    output logic px_last,
     output logic px_valid,
     input  logic px_ready
 );
@@ -40,10 +44,11 @@ localparam rgb888_t MATERIAL_COLOR [N_MATERIALS] = '{
     24'hF3F3F3      // sphere
 };
 
-typedef enum logic [1:0] {
+typedef enum logic [2:0] {
     ST_IDLE,
     ST_READ,        // wait for the attributes
     ST_COLOR,
+    ST_SHADOW,
     ST_OUT
 } state_t;
 
@@ -76,12 +81,24 @@ function automatic logic [6:0] brightness(input logic [15:0] normal_u, normal_v)
     return 7'((16'h8000 - (abs_x >> 1) - (abs_y >> 2)) >> 9);
 endfunction
 
+// color in shadow = 3/4 of the lit color
+function automatic rgb565_t in_shadow(input rgb565_t c);
+    return '{red:   c.red   - (c.red   >> 2),
+             green: c.green - (c.green >> 2),
+             blue:  c.blue  - (c.blue  >> 2)};
+endfunction
+
+
 
 //------------------------control----------------------//
 
 assign in_ready     = (state == ST_IDLE);
 assign px_valid     = (state == ST_OUT);
-assign px_last      = hit.last;
+
+assign shadow_valid = (state == ST_SHADOW);
+assign shadow_hit   = hit;
+assign shadow_color = px.rgb;
+
 assign attr_rd_addr = hit.tri_id[TRI_ADDR_W-1:0];
 
 always_ff @(posedge clk) begin
@@ -107,7 +124,7 @@ always_comb begin
             wait_cnt_nxt = 2'(RAM_LATENCY - 1);
             if (in_valid) begin
                 hit_nxt   = in_hit;
-                state_nxt = ST_READ;
+                state_nxt = in_hit.ray.any_hit ? ST_COLOR : ST_READ;
             end
         end
 
@@ -117,12 +134,21 @@ always_comb begin
                 state_nxt = ST_COLOR;
         end
 
-        ST_COLOR: state_nxt = ST_OUT;
+        ST_COLOR: begin
+            state_nxt = (hit.hit && !hit.ray.any_hit) ? ST_SHADOW : ST_OUT;
+        end
+
+        ST_SHADOW: begin
+            if (shadow_ready)
+                state_nxt = ST_IDLE;
+        end
 
         ST_OUT: begin
             if (px_ready)
                 state_nxt = ST_IDLE;
         end
+
+        default: state_nxt = ST_IDLE;
     endcase
 end
 
@@ -151,8 +177,11 @@ always_comb begin
 
     px_nxt = px;
     if (state == ST_COLOR) begin
-        px_nxt.pixel_cords = hit.pixel;
+        px_nxt.pixel_cords = hit.ray.pixel;
         px_nxt.rgb         = pack_rgb565(shaded[2], shaded[1], shaded[0]);
+        
+        if (hit.ray.any_hit)              
+            px_nxt.rgb = hit.hit ? in_shadow(hit.ray.color) : hit.ray.color;
     end
 end
 
