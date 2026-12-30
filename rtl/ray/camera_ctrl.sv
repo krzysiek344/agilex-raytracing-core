@@ -9,13 +9,10 @@ module camera_ctrl
     output camera_t    cam
 );
 
-localparam logic [5:0] MIDDLE = 6'd20;  
-localparam logic [5:0] LAST   = 6'd40;
-localparam logic [3:0] HOLD   = 4'd10;
-
 localparam logic [5:0] MIDDLE = 6'd20;
 localparam logic [5:0] LAST   = 6'd40;
-localparam logic [3:0] HOLD   = 4'd10;    
+localparam logic [3:0] HOLD   = 4'd10;   
+localparam logic [3:0] REPEAT = 4'd4;   
 
 
 localparam fp32_t POS_X [41] = '{
@@ -120,7 +117,9 @@ always_comb begin
 
         if (pressed == '0)
             held_nxt = '0;
-        else if (held != HOLD)
+        else if (held == HOLD)
+            held_nxt = HOLD - REPEAT + 1'b1;
+        else
             held_nxt = held + 1'b1;
 
         if (held == '0 || held == HOLD) begin
