@@ -52,7 +52,7 @@ typedef struct packed {
     px_cord_t pixel;
     logic     last;
     logic     any_hit;
-    rgb565    color;
+    rgb565_t    color;
     vec3_t    origin;
     vec3_t    dir;
 } ray_t;
