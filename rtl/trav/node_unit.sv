@@ -77,16 +77,16 @@ child_hit_t [3:0] box_children;
 slot_t            box_slot;
 box_done_t        box_queue_in;
 
-fifo_sync #(.WIDTH ($bits(node_job_t)), .DEPTH (TRAV_SLOTS)) u_node_queue (
-    .clk,
-    .rst_n,
-    .in_data   ({in_slot, in_addr}),
-    .in_valid  (in_valid),
-    .in_ready  (),
-    .out_data  (node_job),
-    .out_valid (node_job_valid),
-    .out_ready (1'b1)
-);
+
+always_ff @(posedge clk) begin
+    if (!rst_n)
+        node_job_valid <= 1'b0;
+    else
+        node_job_valid <= in_valid;
+end
+
+always_ff @(posedge clk)
+    node_job <= '{slot: in_slot, addr: in_addr};
 
 assign rd_addr   = node_job.addr[ADDR_W-1:0];
 assign node_test = node_job_valid;

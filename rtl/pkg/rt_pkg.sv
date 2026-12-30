@@ -51,6 +51,7 @@ typedef struct packed {
 typedef struct packed {
     px_cord_t pixel;
     logic     last;
+    logic     any_hit;
     vec3_t    origin;
     vec3_t    dir;
 } ray_t;
@@ -144,6 +145,46 @@ typedef struct packed {
     fp32_t       t;          
     logic [15:0] tri_id;    
 } hit_t;
+
+//----------trav_core-------------//
+localparam int    TRAV_SLOTS    = 64;               // rays in the core at the same time, power of 2
+localparam fp32_t ANY_HIT_T_MAX = 32'h3F80_0000;    // 1.0, dir of a shadow ray = light - origin
+
+typedef logic [$clog2(TRAV_SLOTS)-1:0] slot_t;
+
+// next thing to test for a ray
+typedef struct packed {
+    logic        leaf;          // 0: addr = node, 1: addr = first triangle
+    logic [2:0]  tri_count;     // 1..4 for a leaf
+    logic [15:0] addr;
+} trav_job_t;
+
+typedef struct packed {
+    logic [19:0] t_near;        // upper bits of FP32, never larger than the full value
+    trav_job_t   job;
+} stack_entry_t;
+
+// finished node test
+typedef struct packed {
+    slot_t              slot;
+    logic [2:0]         count;      // 0..4 children hit
+    stack_entry_t [3:0] children;   // nearest first
+} box_done_t;
+
+// finished leaf, all its triangles together
+typedef struct packed {
+    slot_t       slot;
+    logic        any_hit;       // shadow ray: any hit with t < 1 ends it
+    logic        hit;
+    fp32_t       t;             // nearest hit in the leaf
+    logic [15:0] tri_id;
+} leaf_done_t;
+
+typedef struct packed {
+    logic        hit;
+    fp32_t       t;             // t and tri_id valid only when hit = 1
+    logic [15:0] tri_id;
+} best_hit_t;
 
 // a < b for any signs (not for NaN), here -0 < +0
 function automatic logic fp_lt(input fp32_t a, b);

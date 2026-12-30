@@ -242,6 +242,7 @@ module ray_gen
     assign ray       = '{pixel:  tag_x_dly[FMA_LATENCY-1].pixel,
                          last:   tag_x_dly[FMA_LATENCY-1].last,
                          origin: cam_q.origin,
-                         dir:    dir};
+                         dir:    dir,
+                         any_hit: 1'b0};
 
 endmodule : ray_gen

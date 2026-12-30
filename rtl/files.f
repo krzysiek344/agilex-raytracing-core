@@ -6,6 +6,10 @@ trav/tri_intersect.sv
 trav/box4_intersect.sv
 trav/scene_mem.sv
 trav/trav_fsm.sv
+trav/trav_ctrl.sv
+trav/node_unit.sv
+trav/leaf_unit.sv
+trav/trav_core.sv
 
 shade/shade.sv
 
